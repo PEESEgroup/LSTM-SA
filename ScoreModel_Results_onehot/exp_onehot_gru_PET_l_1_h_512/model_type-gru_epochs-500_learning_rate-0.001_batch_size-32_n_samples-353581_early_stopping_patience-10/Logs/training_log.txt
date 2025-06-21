@@ -1,0 +1,11 @@
+Session Name: exp_onehot_gru_PET_l_1_h_512
+Model Key: model_type-gru_epochs-500_learning_rate-0.001_batch_size-32_n_samples-353581_early_stopping_patience-10
+Model Type: gru
+Total Training Time: 9410.81 seconds
+Memory Usage: 2363.98 MB
+Number of Samples: 353581
+Number of Trainable Parameters: 817665
+R² (Training): 0.9852
+Adjusted R² (Training): 0.9852
+R² (Validation): 0.9693
+Adjusted R² (Validation): 0.9693

@@ -1,0 +1,59 @@
+__pycache__/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# Project-specific files
+# Large data files and preprocessed data
+onehot_train_val_test/
+*.npy
+*.npz
+*.png
+*.csv
+
+# Model weights and large model files
+ScoreModel_Results_onehot/*/Trained_Models/*.pth
+ScoreModel_Results_onehot/*/Trained_Models/*.pt
+ScoreModel_Results_onehot/*/Trained_Models/*.ckpt
+ScoreModel_Results_onehot/*/Trained_Models/*.h5
+ScoreModel_Results_onehot/*/Trained_Models/*.hdf5
+ScoreModel_Results_onehot/*/Trained_Models/*.pkl
+ScoreModel_Results_onehot/*/Trained_Models/*.joblib
+
+simulated_annealing/Results/*/sa_log.txt
+simulated_annealing/Results/*/*/sa_log.txt
+
+Data/*
+All_sequences_analysis/*
+
+*.log
+*.tmp
+*.temp
+logs/
+temp/
+tmp/
+
+# Model checkpoints (keep only final models)
+checkpoints/
+*.ckpt
+*.pth.tar
+
+# Large binary files
+*.bin
+*.dat
+*.hdf5
+*.h5
+
+venv/
+env/
+ENV/
+.venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# PyTorch specific
+*.pth
+*.pt
+
+setup.py

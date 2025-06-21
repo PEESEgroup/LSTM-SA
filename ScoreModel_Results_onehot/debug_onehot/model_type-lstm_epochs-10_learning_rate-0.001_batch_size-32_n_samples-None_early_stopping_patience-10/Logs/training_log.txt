@@ -1,0 +1,11 @@
+Session Name: debug_onehot
+Model Key: model_type-lstm_epochs-10_learning_rate-0.001_batch_size-32_n_samples-None_early_stopping_patience-10
+Model Type: lstm
+Total Training Time: 66.22 seconds
+Memory Usage: 3074.84 MB
+Number of Samples: 1000
+Number of Trainable Parameters: 208001
+R² (Training): 0.5608
+Adjusted R² (Training): 0.5608
+R² (Validation): 0.6393
+Adjusted R² (Validation): 0.6393

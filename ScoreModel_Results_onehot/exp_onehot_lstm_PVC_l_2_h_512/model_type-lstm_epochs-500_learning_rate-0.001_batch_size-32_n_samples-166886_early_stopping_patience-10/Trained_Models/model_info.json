@@ -1,0 +1,1 @@
+{"model_type": "lstm", "input_dim": 18, "hidden_dim": 512, "num_layers": 2, "n_trainable_parameters": 3191297, "r2_train": 0.9903124570846558, "adj_r2_train": 0.9903124570846558, "r2_val": 0.9561700820922852, "adj_r2_val": 0.9561700820922852, "n_samples": 166886, "early_stopping_patience": 10}

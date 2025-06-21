@@ -1,0 +1,11 @@
+Session Name: exp_onehot_lstm_PP_l_1_h_256
+Model Key: model_type-lstm_epochs-500_learning_rate-0.001_batch_size-32_n_samples-346789_early_stopping_patience-10
+Model Type: lstm
+Total Training Time: 20338.73 seconds
+Memory Usage: 2176.96 MB
+Number of Samples: 346789
+Number of Trainable Parameters: 282881
+R² (Training): 0.9735
+Adjusted R² (Training): 0.8560
+R² (Validation): 0.9337
+Adjusted R² (Validation): 0.9337

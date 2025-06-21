@@ -1,0 +1,2 @@
+R² (Training): 0.4614
+R² (Validation): 0.4660

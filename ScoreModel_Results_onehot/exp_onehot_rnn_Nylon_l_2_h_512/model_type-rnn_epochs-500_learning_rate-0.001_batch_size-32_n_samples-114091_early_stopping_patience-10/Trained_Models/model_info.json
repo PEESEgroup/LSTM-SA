@@ -1,0 +1,1 @@
+{"model_type": "rnn", "input_dim": 18, "hidden_dim": 512, "num_layers": 2, "n_trainable_parameters": 798209, "r2_train": 0.6812984943389893, "adj_r2_train": 0.6812984943389893, "r2_val": 0.6855498552322388, "adj_r2_val": 0.6855498552322388, "n_samples": 114091, "early_stopping_patience": 10}

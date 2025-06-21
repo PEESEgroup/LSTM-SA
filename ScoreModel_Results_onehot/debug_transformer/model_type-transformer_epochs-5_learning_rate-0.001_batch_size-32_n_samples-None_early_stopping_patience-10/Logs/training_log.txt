@@ -1,0 +1,11 @@
+Session Name: debug_transformer
+Model Key: model_type-transformer_epochs-5_learning_rate-0.001_batch_size-32_n_samples-None_early_stopping_patience-10
+Model Type: transformer
+Total Training Time: 34.74 seconds
+Memory Usage: 1455.61 MB
+Number of Samples: 10000
+Number of Trainable Parameters: 399105
+R² (Training): 0.6203
+Adjusted R² (Training): 0.6203
+R² (Validation): 0.6021
+Adjusted R² (Validation): 0.6021

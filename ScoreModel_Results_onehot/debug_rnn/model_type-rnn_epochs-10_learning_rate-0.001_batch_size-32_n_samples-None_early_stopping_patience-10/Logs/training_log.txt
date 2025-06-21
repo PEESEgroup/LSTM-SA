@@ -1,0 +1,11 @@
+Session Name: debug_rnn
+Model Key: model_type-rnn_epochs-10_learning_rate-0.001_batch_size-32_n_samples-None_early_stopping_patience-10
+Model Type: rnn
+Total Training Time: 37.54 seconds
+Memory Usage: 3216.20 MB
+Number of Samples: 10000
+Number of Trainable Parameters: 52097
+R² (Training): 0.7325
+Adjusted R² (Training): 0.7325
+R² (Validation): 0.6888
+Adjusted R² (Validation): 0.6888

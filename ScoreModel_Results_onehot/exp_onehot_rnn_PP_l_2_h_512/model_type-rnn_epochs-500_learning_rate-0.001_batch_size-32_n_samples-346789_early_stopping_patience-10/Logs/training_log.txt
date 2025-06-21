@@ -1,0 +1,11 @@
+Session Name: exp_onehot_rnn_PP_l_2_h_512
+Model Key: model_type-rnn_epochs-500_learning_rate-0.001_batch_size-32_n_samples-346789_early_stopping_patience-10
+Model Type: rnn
+Total Training Time: 1031.18 seconds
+Memory Usage: 2333.34 MB
+Number of Samples: 346789
+Number of Trainable Parameters: 798209
+R² (Training): 0.5410
+Adjusted R² (Training): 0.5410
+R² (Validation): 0.5444
+Adjusted R² (Validation): 0.5444

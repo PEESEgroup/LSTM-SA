@@ -1,0 +1,1 @@
+{"model_type": "gru", "input_dim": 18, "hidden_dim": 512, "num_layers": 2, "n_trainable_parameters": 2393601, "r2_train": 0.9681617021560669, "adj_r2_train": 0.9681617021560669, "r2_val": 0.9426771998405457, "adj_r2_val": 0.9426771998405457, "n_samples": 572406, "early_stopping_patience": 10}

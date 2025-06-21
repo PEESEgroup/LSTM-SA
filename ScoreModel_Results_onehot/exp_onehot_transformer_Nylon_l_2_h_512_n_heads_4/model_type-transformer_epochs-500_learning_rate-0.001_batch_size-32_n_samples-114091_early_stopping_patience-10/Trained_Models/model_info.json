@@ -1,0 +1,1 @@
+{"model_type": "transformer", "input_dim": 18, "hidden_dim": 512, "num_layers": 2, "n_trainable_parameters": 6315009, "r2_train": -0.00019466876983642578, "adj_r2_train": -0.00019466876983642578, "r2_val": -3.7670135498046875e-05, "adj_r2_val": -3.7670135498046875e-05, "n_samples": 114091, "early_stopping_patience": 10}

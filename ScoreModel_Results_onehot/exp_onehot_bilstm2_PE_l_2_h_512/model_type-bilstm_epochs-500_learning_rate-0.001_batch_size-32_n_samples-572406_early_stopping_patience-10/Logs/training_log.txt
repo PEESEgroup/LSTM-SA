@@ -1,0 +1,11 @@
+Session Name: exp_onehot_bilstm2_PE_l_2_h_512
+Model Key: model_type-bilstm_epochs-500_learning_rate-0.001_batch_size-32_n_samples-572406_early_stopping_patience-10
+Model Type: bilstm
+Total Training Time: 15951.12 seconds
+Memory Usage: 2854.32 MB
+Number of Samples: 572406
+Number of Trainable Parameters: 2142721
+R² (Training): 0.9681
+Adjusted R² (Training): 0.9681
+R² (Validation): 0.9398
+Adjusted R² (Validation): 0.9398

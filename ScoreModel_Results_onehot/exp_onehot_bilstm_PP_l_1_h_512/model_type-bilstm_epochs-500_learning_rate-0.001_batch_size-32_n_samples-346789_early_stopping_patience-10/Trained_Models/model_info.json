@@ -1,0 +1,1 @@
+{"model_type": "bilstm", "input_dim": 18, "hidden_dim": 512, "num_layers": 1, "n_trainable_parameters": 696833, "r2_train": 0.967766523361206, "adj_r2_train": 0.967766523361206, "r2_val": 0.9308587908744812, "adj_r2_val": 0.9308587908744812, "n_samples": 346789, "early_stopping_patience": 10}

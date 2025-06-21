@@ -1,0 +1,11 @@
+Session Name: exp_onehot_transformer_PET_l_2_h_512_n_heads_4
+Model Key: model_type-transformer_epochs-500_learning_rate-0.001_batch_size-32_n_samples-353581_early_stopping_patience-10
+Model Type: transformer
+Total Training Time: 8782.16 seconds
+Memory Usage: 2424.19 MB
+Number of Samples: 353581
+Number of Trainable Parameters: 6315009
+R² (Training): 0.7179
+Adjusted R² (Training): 0.7179
+R² (Validation): 0.7140
+Adjusted R² (Validation): 0.7140
