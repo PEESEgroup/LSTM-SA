@@ -168,7 +168,7 @@ If you use this code in your research, please cite our work:
 @article{peptide_design_2025,
   title={AI-Driven Rational Design of Promiscuous and Selective Plastic-Binding Peptides},
   author={[Vinamr Jain, Michael Bergman, Carol Hall, Fengqi You]},
-  journal={[Journal Name]},
+  journal={[Chemical Science]},
   year={2025}
 }
 ```
@@ -183,4 +183,4 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 ## Contact
 
-For questions or issues, please open an issue on GitHub or contact [your-email@institution.edu]. 
+For questions or issues, please open an issue on GitHub or contact [vj89@cornell.edu]. 

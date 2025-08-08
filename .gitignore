@@ -57,3 +57,4 @@ ENV/
 *.pt
 
 setup.py
+png_files.txt
