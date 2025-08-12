@@ -14,7 +14,7 @@ import warnings
 class SHAPAnalysisMethods:
     """
     Analysis methods for SHAP values in peptide-plastic binding models.
-    This class contains all the specific analysis functions.
+    Focuses on promiscuous (multi-binding) and selective (PP-PET) designs.
     """
     
     def __init__(self, analyzer):
@@ -106,7 +106,7 @@ class SHAPAnalysisMethods:
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
         plt.close()
         
-        print(f"✓ Saved position importance plot for {plastic_type}")
+        print(f"Saved position importance plot for {plastic_type}")
     
     def _analyze_position_correlations(self, position_importance: Dict, save_plots: bool = True) -> None:
         """Analyze correlations between position importance across plastic types."""
@@ -138,7 +138,7 @@ class SHAPAnalysisMethods:
             plt.savefig(save_path, dpi=300, bbox_inches='tight')
             plt.close()
             
-            print("✓ Saved position correlation heatmap")
+            print("Saved position correlation heatmap")
     
     def analyze_amino_acid_contributions(self, shap_results: Dict, save_plots: bool = True) -> Dict:
         """
@@ -214,7 +214,7 @@ class SHAPAnalysisMethods:
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
         plt.close()
         
-        print(f"✓ Saved amino acid heatmap for {plastic_type}")
+        print(f"Saved amino acid heatmap for {plastic_type}")
     
     def _plot_global_aa_importance(self, plastic_type: str, global_importance: Dict) -> None:
         """Plot global amino acid importance."""
@@ -774,3 +774,247 @@ class SHAPAnalysisMethods:
             json.dump(converted_results, f, indent=2)
         
         print(f"✓ Saved {analysis_type} results to {save_path}")
+    
+    def analyze_promiscuous_patterns(self, shap_results: Dict) -> Dict:
+        """
+        Analyze patterns specific to promiscuous (multi-binding) peptides.
+        
+        Parameters:
+        - shap_results: Dictionary containing SHAP values for all plastic types
+        
+        Returns:
+        - Dictionary containing promiscuous-specific analysis results
+        """
+        print("Analyzing promiscuous peptide patterns...")
+        
+        plastic_types = list(shap_results.keys())
+        if len(plastic_types) < 2:
+            print("Warning: Need at least 2 plastic types for promiscuous analysis")
+            return {}
+        
+        # Calculate consensus patterns across all plastic types
+        all_shap_values = []
+        for plastic_type in plastic_types:
+            all_shap_values.append(shap_results[plastic_type]['shap_values'])
+        
+        # Stack all SHAP values
+        stacked_shap = np.concatenate(all_shap_values, axis=0)
+        
+        # Calculate mean pattern across all plastic types (multi-binding signature)
+        multi_binding_pattern = np.mean(stacked_shap, axis=0)
+        
+        # Calculate variance across plastic types for each position/amino acid
+        plasticity_variance = np.var([np.mean(shap_vals, axis=0) for shap_vals in all_shap_values], axis=0)
+        
+        # Identify conserved vs variable positions
+        position_conservation = np.sum(plasticity_variance, axis=1)
+        conserved_positions = np.argsort(position_conservation)[:6]  # Most conserved
+        variable_positions = np.argsort(position_conservation)[-6:]  # Most variable
+        
+        # Calculate position-wise multi-binding strength
+        position_multi_binding_strength = np.mean([np.sum(np.abs(shap_vals), axis=2) for shap_vals in all_shap_values], axis=0)
+        
+        results = {
+            'multi_binding_pattern': multi_binding_pattern,
+            'plasticity_variance': plasticity_variance,
+            'position_conservation_scores': position_conservation,
+            'conserved_positions': conserved_positions.tolist(),
+            'variable_positions': variable_positions.tolist(),
+            'position_multi_binding_strength': position_multi_binding_strength,
+            'plastic_specific_patterns': {
+                plastic: np.mean(shap_results[plastic]['shap_values'], axis=0) 
+                for plastic in plastic_types
+            }
+        }
+        
+        # Create visualizations
+        self._plot_promiscuous_patterns(results, plastic_types)
+        
+        return results
+    
+    def analyze_pp_pet_selectivity(self, shap_results: Dict) -> Dict:
+        """
+        Analyze PP vs PET selectivity patterns.
+        
+        Parameters:
+        - shap_results: Dictionary containing SHAP values for PP and PET
+        
+        Returns:
+        - Dictionary containing PP-PET selectivity analysis results
+        """
+        print("Analyzing PP vs PET selectivity patterns...")
+        
+        if 'PP' not in shap_results or 'PET' not in shap_results:
+            print("Error: Need both PP and PET SHAP results for selectivity analysis")
+            return {}
+        
+        pp_shap = shap_results['PP']['shap_values']
+        pet_shap = shap_results['PET']['shap_values']
+        sequences = shap_results['PP']['sequences']
+        
+        # Calculate difference in SHAP values (PP - PET)
+        # Positive values favor PP, negative values favor PET
+        shap_difference = pp_shap - pet_shap
+        
+        # Calculate mean difference across sequences
+        mean_diff = np.mean(shap_difference, axis=0)
+        
+        # Identify positions with strongest selectivity
+        position_selectivity = np.sum(np.abs(mean_diff), axis=1)
+        top_selective_positions = np.argsort(position_selectivity)[-5:]  # Top 5 positions
+        
+        # Identify amino acids with strongest selectivity preferences
+        aa_selectivity = {}
+        for aa_idx, aa in enumerate(self.amino_acids):
+            aa_selectivity[aa] = np.sum(mean_diff[:, aa_idx])
+        
+        # Group amino acids by preference
+        pp_favoring_aas = {aa: pref for aa, pref in aa_selectivity.items() if pref > 0}
+        pet_favoring_aas = {aa: pref for aa, pref in aa_selectivity.items() if pref < 0}
+        
+        # Calculate selectivity strength for each position
+        position_pp_preference = np.sum(mean_diff, axis=1)
+        
+        # Find sequences with strongest selectivity
+        sequence_selectivity_scores = []
+        for i, seq in enumerate(sequences):
+            seq_diff = shap_difference[i]
+            seq_selectivity = np.sum(np.abs(seq_diff))
+            sequence_selectivity_scores.append({
+                'sequence': seq,
+                'selectivity_score': seq_selectivity,
+                'pp_preference': np.sum(seq_diff),
+                'position_contributions': np.sum(np.abs(seq_diff), axis=1).tolist()
+            })
+        
+        # Sort by selectivity score
+        sequence_selectivity_scores.sort(key=lambda x: x['selectivity_score'], reverse=True)
+        
+        results = {
+            'shap_difference_matrix': mean_diff,
+            'position_selectivity': position_selectivity,
+            'top_selective_positions': top_selective_positions.tolist(),
+            'amino_acid_selectivity': aa_selectivity,
+            'pp_favoring_aas': pp_favoring_aas,
+            'pet_favoring_aas': pet_favoring_aas,
+            'position_pp_preference': position_pp_preference,
+            'sequence_selectivity_ranking': sequence_selectivity_scores[:10],  # Top 10
+            'overall_selectivity_metrics': {
+                'mean_selectivity': np.mean(position_selectivity),
+                'max_selectivity': np.max(position_selectivity),
+                'selectivity_variance': np.var(position_selectivity)
+            }
+        }
+        
+        # Create visualizations
+        self._plot_pp_pet_selectivity_detailed(results)
+        
+        return results
+    
+    def _plot_promiscuous_patterns(self, results: Dict, plastic_types: List[str]) -> None:
+        """Plot promiscuous pattern analysis."""
+        fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(16, 12))
+        
+        # 1. Multi-binding consensus pattern
+        sns.heatmap(results['multi_binding_pattern'].T,
+                   xticklabels=range(1, 13),
+                   yticklabels=self.amino_acids,
+                   cmap='RdBu_r',
+                   center=0,
+                   ax=ax1,
+                   cbar_kws={'label': 'Consensus SHAP Value'})
+        ax1.set_title('Multi-Binding Consensus Pattern')
+        ax1.set_xlabel('Position')
+        ax1.set_ylabel('Amino Acid')
+        
+        # 2. Position plasticity (variance across plastic types)
+        position_conservation = results['position_conservation_scores']
+        ax2.bar(range(1, 13), position_conservation, alpha=0.7, color='green')
+        ax2.set_xlabel('Position')
+        ax2.set_ylabel('Plasticity Score (Variance)')
+        ax2.set_title('Position Plasticity Across Plastic Types')
+        ax2.grid(True, alpha=0.3)
+        
+        # 3. Conserved vs Variable positions
+        conserved_pos = [p + 1 for p in results['conserved_positions']]
+        variable_pos = [p + 1 for p in results['variable_positions']]
+        
+        positions = list(range(1, 13))
+        colors = ['red' if pos in variable_pos else 'blue' if pos in conserved_pos else 'gray' for pos in positions]
+        
+        ax3.bar(positions, position_conservation, color=colors, alpha=0.7)
+        ax3.set_xlabel('Position')
+        ax3.set_ylabel('Plasticity Score')
+        ax3.set_title('Conserved (Blue) vs Variable (Red) Positions')
+        ax3.grid(True, alpha=0.3)
+        
+        # 4. Multi-binding strength by position
+        multi_binding_strength = results['position_multi_binding_strength']
+        ax4.bar(range(1, 13), multi_binding_strength, alpha=0.7, color='purple')
+        ax4.set_xlabel('Position')
+        ax4.set_ylabel('Multi-Binding Strength')
+        ax4.set_title('Position-wise Multi-Binding Strength')
+        ax4.grid(True, alpha=0.3)
+        
+        plt.tight_layout()
+        save_path = self.results_dir / "visualizations" / "promiscuous_patterns_analysis.png"
+        plt.savefig(save_path, dpi=300, bbox_inches='tight')
+        plt.close()
+        
+        print(f"Saved promiscuous patterns analysis plot")
+    
+    def _plot_pp_pet_selectivity_detailed(self, results: Dict) -> None:
+        """Plot detailed PP-PET selectivity analysis."""
+        fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(16, 12))
+        
+        # 1. Difference heatmap
+        sns.heatmap(results['shap_difference_matrix'].T,
+                   xticklabels=range(1, 13),
+                   yticklabels=self.amino_acids,
+                   cmap='RdBu_r',
+                   center=0,
+                   ax=ax1,
+                   cbar_kws={'label': 'SHAP Difference (PP - PET)'})
+        ax1.set_title('PP vs PET Selectivity Heatmap')
+        ax1.set_xlabel('Position')
+        ax1.set_ylabel('Amino Acid')
+        
+        # 2. Position selectivity strength
+        position_selectivity = results['position_selectivity']
+        ax2.bar(range(1, 13), position_selectivity, alpha=0.7, color='orange')
+        ax2.set_xlabel('Position')
+        ax2.set_ylabel('Selectivity Strength')
+        ax2.set_title('Position-wise Selectivity Strength')
+        ax2.grid(True, alpha=0.3)
+        
+        # 3. Position PP preference
+        position_pp_pref = results['position_pp_preference']
+        colors = ['red' if pref > 0 else 'blue' for pref in position_pp_pref]
+        ax3.bar(range(1, 13), position_pp_pref, color=colors, alpha=0.7)
+        ax3.set_xlabel('Position')
+        ax3.set_ylabel('PP Preference (Positive = PP, Negative = PET)')
+        ax3.set_title('Position-wise PP vs PET Preference')
+        ax3.grid(True, alpha=0.3)
+        ax3.axhline(y=0, color='black', linestyle='-', linewidth=0.5)
+        
+        # 4. Top selective sequences
+        top_sequences = results['sequence_selectivity_ranking'][:8]
+        if top_sequences:
+            seq_names = [f"Seq{i+1}" for i in range(len(top_sequences))]
+            selectivity_scores = [seq['selectivity_score'] for seq in top_sequences]
+            pp_prefs = [seq['pp_preference'] for seq in top_sequences]
+            
+            colors = ['red' if pref > 0 else 'blue' for pref in pp_prefs]
+            ax4.bar(seq_names, selectivity_scores, color=colors, alpha=0.7)
+            ax4.set_xlabel('Sequences')
+            ax4.set_ylabel('Selectivity Score')
+            ax4.set_title('Top Selective Sequences (Red=PP, Blue=PET)')
+            ax4.tick_params(axis='x', rotation=45)
+            ax4.grid(True, alpha=0.3)
+        
+        plt.tight_layout()
+        save_path = self.results_dir / "visualizations" / "pp_pet_selectivity_detailed.png"
+        plt.savefig(save_path, dpi=300, bbox_inches='tight')
+        plt.close()
+        
+        print(f"Saved detailed PP-PET selectivity analysis plot")
