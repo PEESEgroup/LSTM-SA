@@ -21,7 +21,10 @@ from PepBD_surrogate import ScoreModel
 warnings.filterwarnings('ignore')
 
 class PromiscuousWrapper(torch.nn.Module):
-    """Wrapper model that outputs average score across all 5 plastic types."""
+    """Wrapper model that outputs average score across all 5 plastic types.
+    
+    Includes inverse scaling to return meaningful original-scale outputs.
+    """
     
     def __init__(self, models: Dict[str, ScoreModel]):
         super().__init__()
@@ -29,24 +32,26 @@ class PromiscuousWrapper(torch.nn.Module):
         self.plastic_types = list(models.keys())
         
     def forward(self, x):
+        # x shape: (batch_size, 12, 18) - already batched by SHAP
         scores = []
         for plastic_type in self.plastic_types:
-            with torch.no_grad():
-                score = self.models[plastic_type].model(x)
-                # if isinstance(score, np.ndarray):
-                #     score = torch.from_numpy(score).float()
-                #     print("score is a numpy array")
-                # if hasattr(x, 'device'):
-                #     print("x has a device")
-                #     score = score.to(x.device)
-                score = score.requires_grad_(True)
-                scores.append(score)
-        result = torch.mean(torch.stack(scores), dim=0)
-        result = result.unsqueeze(0) # add batch dimension
+            score_norm = self.models[plastic_type].model(x)  # (batch_size, 1) normalized
+            # Apply inverse scaling to get original scale for meaningful interpretation
+            if self.models[plastic_type].Y_scaler is not None:
+                scale = torch.tensor(self.models[plastic_type].Y_scaler.scale_[0], device=x.device, dtype=x.dtype)
+                mean = torch.tensor(self.models[plastic_type].Y_scaler.mean_[0], device=x.device, dtype=x.dtype)
+                score = score_norm * scale + mean
+            else:
+                score = score_norm
+            scores.append(score)
+        result = torch.mean(torch.stack(scores), dim=0)  # (batch_size, 1)
         return result
 
 class PP_PET_Wrapper(torch.nn.Module):
-    """Wrapper model that outputs (PP score - PET score)."""
+    """Wrapper model that outputs (PP score - PET score).
+    
+    Includes inverse scaling to return meaningful original-scale differences.
+    """
     
     def __init__(self, pp_model: ScoreModel, pet_model: ScoreModel):
         super().__init__()
@@ -54,33 +59,41 @@ class PP_PET_Wrapper(torch.nn.Module):
         self.pet_model = pet_model
         
     def forward(self, x):
-        with torch.no_grad():
-            pp_score = self.pp_model.predict(x)
-            if isinstance(pp_score, np.ndarray):
-                pp_score = torch.from_numpy(pp_score).float()
-            if hasattr(x, 'device'):
-                pp_score = pp_score.to(x.device)
-            pet_score = self.pet_model.predict(x)
-            if isinstance(pet_score, np.ndarray):
-                pet_score = torch.from_numpy(pet_score).float()
-            if hasattr(x, 'device'):
-                pet_score = pet_score.to(x.device)
-        result = pp_score - pet_score
-        result = result.requires_grad_(True)
-        result = result.unsqueeze(0)
+        # x shape: (batch_size, 12, 18) - already batched by SHAP
+        pp_score_norm = self.pp_model.model(x)  # (batch_size, 1) normalized
+        pet_score_norm = self.pet_model.model(x)  # (batch_size, 1) normalized
+        
+        # Apply inverse scaling to get original scale for meaningful interpretation
+        if self.pp_model.Y_scaler is not None:
+            pp_scale = torch.tensor(self.pp_model.Y_scaler.scale_[0], device=x.device, dtype=x.dtype)
+            pp_mean = torch.tensor(self.pp_model.Y_scaler.mean_[0], device=x.device, dtype=x.dtype)
+            pp_score = pp_score_norm * pp_scale + pp_mean
+        else:
+            pp_score = pp_score_norm
+            
+        if self.pet_model.Y_scaler is not None:
+            pet_scale = torch.tensor(self.pet_model.Y_scaler.scale_[0], device=x.device, dtype=x.dtype)
+            pet_mean = torch.tensor(self.pet_model.Y_scaler.mean_[0], device=x.device, dtype=x.dtype)
+            pet_score = pet_score_norm * pet_scale + pet_mean
+        else:
+            pet_score = pet_score_norm
+            
+        result = pp_score - pet_score  # (batch_size, 1)
         return result
 
 class PeptideSHAPAnalyzer:
     """
     SHAP analysis for peptide-plastic binding models.
+    
+    Uses GradientExplainer by default for better LSTM compatibility and additivity.
     """
     
-    def __init__(self, results_dir: str = "shap_results", plastic_type: str = "promiscuous", device: str = "cuda:0"):
+    def __init__(self, results_dir: str = "shap_results", plastic_type: str = "promiscuous", device: str = "cuda:0", batch_size: int = 32, explainer_type: str = "gradient"):
         self.results_dir = Path(results_dir)
         self.results_dir.mkdir(exist_ok=True)
-        (self.results_dir / "explanations").mkdir(exist_ok=True)
-        (self.results_dir / "visualizations").mkdir(exist_ok=True)
-        (self.results_dir / "reports").mkdir(exist_ok=True)
+        save_dir = self.results_dir / "explanations" / plastic_type
+        save_dir.mkdir(exist_ok=True, parents=True)
+        self.save_dir = save_dir
         
         # Amino acid vocabulary
         self.amino_acids = ['A', 'D', 'E', 'F', 'G', 'H', 'I', 'K', 'L', 'M', 
@@ -96,6 +109,8 @@ class PeptideSHAPAnalyzer:
         self.prom_wrapper = None
         self.pp_pet_wrapper = None
         self.device = device
+        self.batch_size = batch_size
+        self.explainer_type = explainer_type
         
     def _load_trained_models(self, model_paths: Dict[str, str]) -> None:
         """Load trained LSTM models for different plastic types."""
@@ -167,6 +182,13 @@ class PeptideSHAPAnalyzer:
     def initialize_explainers(self, model_paths: Dict[str, str], n_samples: int = 1000) -> None:
         """Initialize SHAP explainers for all models."""
         print("Initializing SHAP explainers...")
+        
+        # Handle cuDNN for DeepExplainer compatibility with LSTMs
+        # original_cudnn_enabled = None
+        # if self.explainer_type == 'deep':
+        #     print("Disabling cuDNN for DeepExplainer compatibility with LSTM models...")
+        #     original_cudnn_enabled = torch.backends.cudnn.enabled
+        #     torch.backends.cudnn.enabled = False
         # Initialize explainer for promiscuous wrapper
         if self.plastic_type == "promiscuous":
             self._load_trained_models(model_paths)
@@ -175,11 +197,11 @@ class PeptideSHAPAnalyzer:
                 raise AssertionError(f"Need all 5 models for promiscuous analysis, found: {list(self.models.keys())}")
             self._prepare_random_background_data(n_samples)
             self.prom_wrapper = PromiscuousWrapper(self.models)
-            explainer = shap.DeepExplainer(self.prom_wrapper, self.background_data)
+            explainer = self._create_explainer(self.prom_wrapper, self.background_data)
             self.explainers['promiscuous'] = explainer
             print("Initialized explainer for promiscuous wrapper")
             for plastic_type, score_model in self.models.items():
-                explainer = shap.DeepExplainer(score_model.model, self.background_data)
+                explainer = self._create_explainer(score_model.model, self.background_data)
                 self.explainers[plastic_type] = explainer
                 print(f"Initialized explainer for {plastic_type} with random background")
         # Initialize explainer for PP-PET wrapper
@@ -190,11 +212,11 @@ class PeptideSHAPAnalyzer:
                     raise AssertionError(f"Need PP and PET models for PP-PET analysis, found: {list(self.models.keys())}")
                 self._prepare_random_background_data(n_samples)
                 self.pp_pet_wrapper = PP_PET_Wrapper(self.models['PP'], self.models['PET'])
-                explainer = shap.DeepExplainer(self.pp_pet_wrapper, self.background_data)
+                explainer = self._create_explainer(self.pp_pet_wrapper, self.background_data)
                 self.explainers['pp_pet'] = explainer
                 print("Initialized explainer for PP-PET wrapper")
                 for plastic_type, score_model in self.models.items():
-                    explainer = shap.DeepExplainer(score_model.model, self.background_data)
+                    explainer = self._create_explainer(score_model.model, self.background_data)
                     self.explainers[plastic_type] = explainer
                     print(f"Initialized explainer for {plastic_type} with random background")
         else:
@@ -204,13 +226,46 @@ class PeptideSHAPAnalyzer:
                 if set(self.models.keys()) != required_keys:
                     raise AssertionError(f"Need {self.plastic_type} model for {self.plastic_type} analysis, found: {list(self.models.keys())}")
                 self._prepare_plastic_background(n_samples)
-                explainer = shap.DeepExplainer(self.models[self.plastic_type].model, self.plastic_backgrounds[self.plastic_type])
+                explainer = self._create_explainer(self.models[self.plastic_type].model, self.plastic_backgrounds[self.plastic_type])
                 self.explainers[self.plastic_type] = explainer 
-                print(f"Initialized explainer for {self.plastic_type} with plastic background")
+                print(f"Initialized explainer for {self.plastic_type} with plastic-specific background")
             else:
                 raise ValueError(f"Couldn't initialize explainer for {self.plastic_type}")
         
-        print(f"Successfully initialized {len(self.explainers)} explainers")
+        print(f"Successfully initialized {len(self.explainers)} {self.explainer_type} explainers")
+        
+        # Restore cuDNN settings if they were changed
+        # if original_cudnn_enabled is not None:
+        #     torch.backends.cudnn.enabled = original_cudnn_enabled
+        #     print(f"Restored cuDNN setting to: {original_cudnn_enabled}")
+    
+    def _create_explainer(self, model, background_data):
+        """Create SHAP explainer with the specified type."""
+        if self.explainer_type == 'gradient':
+            return shap.GradientExplainer(model, background_data)
+        else:
+            return shap.DeepExplainer(model, background_data)
+    
+    def _generate_shap_values_batched(self, explainer, X: torch.Tensor) -> np.ndarray:
+        """Generate SHAP values with proper batching to handle memory constraints."""
+        X = X.to(self.device)
+        n_sequences = X.size(0)
+        
+        if n_sequences <= self.batch_size:
+            # Small enough to process in one batch
+            return explainer.shap_values(X)
+        
+        # Process in batches
+        all_shap_values = []
+        for batch_start in range(0, n_sequences, self.batch_size):
+            batch_end = min(batch_start + self.batch_size, n_sequences)
+            batch_X = X[batch_start:batch_end]
+            
+            batch_shap = explainer.shap_values(batch_X)
+            all_shap_values.append(batch_shap)
+        
+        # Concatenate results
+        return np.concatenate(all_shap_values, axis=0)
     
     def generate_shap_single(self, sequences: List[str], plastic_type: str) -> Dict:
         """Generate SHAP values for single plastic analysis."""
@@ -222,9 +277,11 @@ class PeptideSHAPAnalyzer:
         try:
             # Convert sequences to one-hot
             X = self._one_hot_encode_sequences(sequences)
-            X = torch.from_numpy(X).float().to(self.device).requires_grad_(True)
-            # Generate SHAP values
-            shap_values = self.explainers[plastic_type].shap_values(X)
+            X = torch.from_numpy(X).float().requires_grad_(True)
+            # Generate SHAP values with batching
+            shap_values = self._generate_shap_values_batched(
+                self.explainers[plastic_type], X
+            )
             
             shap_results = {
                 'plastic_type': plastic_type,
@@ -247,9 +304,11 @@ class PeptideSHAPAnalyzer:
         try:
             # Convert sequences to one-hot
             X = self._one_hot_encode_sequences(sequences)
-            X = torch.from_numpy(X).float().to(self.device).requires_grad_(True)
-            # Generate SHAP values for average score
-            shap_values = self.explainers['promiscuous'].shap_values(X)
+            X = torch.from_numpy(X).float().requires_grad_(True)
+            # Generate SHAP values for average score with batching
+            shap_values = self._generate_shap_values_batched(
+                self.explainers['promiscuous'], X
+            )
             print("Generated SHAP values for average score")
             # Generate SHAP for all 5 individual plastics using random background for fair comparison
             individual_shap = {}
@@ -279,9 +338,11 @@ class PeptideSHAPAnalyzer:
         try:
             # Convert sequences to one-hot
             X = self._one_hot_encode_sequences(sequences)
-            X = torch.from_numpy(X).float().to(self.device).requires_grad_(True)
-            # Generate SHAP values for difference score
-            shap_values = self.explainers['pp_pet'].shap_values(X)
+            X = torch.from_numpy(X).float().requires_grad_(True)
+            # Generate SHAP values for difference score with batching
+            shap_values = self._generate_shap_values_batched(
+                self.explainers['pp_pet'], X
+            )
             
             # Generate SHAP for PP and PET individually using random background for fair comparison
             pp_shap = self.generate_shap_single(sequences, 'PP')
@@ -311,7 +372,7 @@ class PeptideSHAPAnalyzer:
     
     def save_shap_results(self, shap_results: Dict, filename: str) -> None:
         """Save SHAP results to file."""
-        save_path = self.results_dir / "explanations" / filename
+        save_path = self.save_dir / filename
         
         try:
             with open(save_path, 'wb') as f:
@@ -322,7 +383,7 @@ class PeptideSHAPAnalyzer:
     
     def load_shap_results(self, filename: str) -> Dict:
         """Load SHAP results from file."""
-        load_path = self.results_dir / "explanations" / filename
+        load_path = self.save_dir / filename
         
         try:
             with open(load_path, 'rb') as f:
