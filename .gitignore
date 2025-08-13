@@ -60,3 +60,6 @@ setup.py
 png_files.txt
 
 shap_results/explanations/*
+
+test_shap_methods.py
+SHAP_ANALYSIS_IMPLEMENTATION.md
