@@ -27,13 +27,60 @@ class SHAPAnalysisMethods:
         self.save_dir = analyzer.save_dir
         self._setup_plot_style()
         
+    def normalize_shap_values(self, shap_values: np.ndarray, method: str = 'total_importance') -> np.ndarray:
+        """
+        Normalize SHAP values for fair comparison across models.
+        
+        Args:
+            shap_values: Array of shape (n_sequences, 12, 18)
+            method: 'total_importance' (L1 norm) or 'max_importance' (max norm)
+            
+        Returns:
+            Normalized SHAP values of same shape
+        """
+        if method == 'total_importance':
+            # Each sequence sums to 1.0 across all positions/amino acids
+            total_importance = np.sum(np.abs(shap_values), axis=(1,2), keepdims=True)
+            return shap_values / (total_importance + 1e-8)
+        
+        elif method == 'max_importance':
+            # Scale by maximum absolute importance per sequence
+            max_importance = np.max(np.abs(shap_values), axis=(1,2), keepdims=True)
+            return shap_values / (max_importance + 1e-8)
+        
+        else:
+            raise ValueError(f"Unknown normalization method: {method}")
+    
+    def _setup_directories(self, analysis_type: str = None):
+        """Setup organized directory structure for SHAP results."""
+        base_dir = self.save_dir.parent.parent  # Go up from explanations/{plastic_type}
+        
+        # Get analysis type from save_dir if not provided
+        if analysis_type is None:
+            analysis_type = self.save_dir.name  # e.g., 'promiscuous', 'pp_pet_selective'
+        
+        self.raw_data_dir = base_dir / "raw_data" / analysis_type
+        self.reports_dir = base_dir / "reports" / analysis_type
+        self.visualizations_dir = base_dir / "visualizations" / analysis_type
+        
+        # Create directories
+        self.raw_data_dir.mkdir(exist_ok=True, parents=True)
+        self.reports_dir.mkdir(exist_ok=True, parents=True)
+        self.visualizations_dir.mkdir(exist_ok=True, parents=True)
+        
+        return {
+            'raw_data': self.raw_data_dir,
+            'reports': self.reports_dir, 
+            'visualizations': self.visualizations_dir
+        }
+        
     def _setup_plot_style(self):
         """Configure matplotlib for manuscript-ready figures."""
         plt.rcParams.update({
-            'font.family': 'DejaVu Sans', 'font.size': 10, 'axes.labelsize': 12,
-            'axes.titlesize': 14, 'figure.dpi': 300, 'savefig.dpi': 300,
+            'font.family': 'DejaVu Sans', 'font.size': 16, 'axes.labelsize': 18,
+            'axes.titlesize': 20, 'figure.dpi': 300, 'savefig.dpi': 300,
             'savefig.format': 'png', 'savefig.bbox': 'tight',
-            'axes.grid': True, 'grid.alpha': 0.3,
+            'axes.grid': False, 'grid.alpha': 0.3,
             'axes.spines.top': False, 'axes.spines.right': False
         })
     
@@ -60,14 +107,18 @@ class SHAPAnalysisMethods:
         avg_shap = shap_results['average_shap_values']  # (n_sequences, 12, 18)
         individual_shap = shap_results['individual_shap_values']
         
-        # Calculate position importance (sum of absolute SHAP values across amino acids)
-        avg_position_importance = np.sum(np.abs(avg_shap), axis=2)  # (n_sequences, 12)
+        # Normalize SHAP values for fair comparison
+        avg_shap_normalized = self.normalize_shap_values(avg_shap, method='total_importance')
         
-        # Calculate for individual plastics
+        # Calculate position importance (sum of absolute SHAP values across amino acids)
+        avg_position_importance = np.sum(np.abs(avg_shap_normalized), axis=2)  # (n_sequences, 12)
+        
+        # Calculate for individual plastics with normalization
         individual_position_importance = {}
         for plastic, data in individual_shap.items():
             plastic_shap = data['shap_values']
-            individual_position_importance[plastic] = np.sum(np.abs(plastic_shap), axis=2)
+            plastic_shap_normalized = self.normalize_shap_values(plastic_shap, method='total_importance')
+            individual_position_importance[plastic] = np.sum(np.abs(plastic_shap_normalized), axis=2)
         
         # Average of individuals for comparison
         individual_stack = np.stack(list(individual_position_importance.values()), axis=0)
@@ -113,10 +164,15 @@ class SHAPAnalysisMethods:
         pp_shap = shap_results['pp_shap_values']['shap_values']
         pet_shap = shap_results['pet_shap_values']['shap_values']
         
+        # Normalize SHAP values for fair comparison
+        diff_shap_normalized = self.normalize_shap_values(diff_shap, method='total_importance')
+        pp_shap_normalized = self.normalize_shap_values(pp_shap, method='total_importance')
+        pet_shap_normalized = self.normalize_shap_values(pet_shap, method='total_importance')
+        
         # Calculate position importance
-        diff_position_importance = np.sum(np.abs(diff_shap), axis=2)
-        pp_position_importance = np.sum(np.abs(pp_shap), axis=2)
-        pet_position_importance = np.sum(np.abs(pet_shap), axis=2)
+        diff_position_importance = np.sum(np.abs(diff_shap_normalized), axis=2)
+        pp_position_importance = np.sum(np.abs(pp_shap_normalized), axis=2)
+        pet_position_importance = np.sum(np.abs(pet_shap_normalized), axis=2)
         
         # Statistical analysis
         position_stats = {}
@@ -154,7 +210,10 @@ class SHAPAnalysisMethods:
         shap_values = shap_results['shap_values']
         plastic_type = shap_results['plastic_type']
         
-        position_importance = np.sum(np.abs(shap_values), axis=2)
+        # Normalize SHAP values for fair comparison
+        shap_values_normalized = self.normalize_shap_values(shap_values, method='total_importance')
+        
+        position_importance = np.sum(np.abs(shap_values_normalized), axis=2)
         
         position_stats = {}
         for pos in range(12):
@@ -184,10 +243,14 @@ class SHAPAnalysisMethods:
     
     def _plot_promiscuous_positions(self, analysis: Dict):
         """Plot promiscuous position analysis."""
-        fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(12, 10))
+        fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(14, 10))
         
         positions = np.arange(1, 13)
         stats = analysis['position_statistics']
+        
+        # Use even position labels for cleaner x-axis
+        position_labels = [2, 4, 6, 8, 10, 12]
+        position_ticks = [1, 3, 5, 7, 9, 11]  # 0-indexed positions for these labels
         
         # 1. Mean importance comparison
         prom_means = [stats[f'position_{i}']['promiscuous_mean'] for i in range(1, 13)]
@@ -207,9 +270,9 @@ class SHAPAnalysisMethods:
         
         ax1.set_xlabel('Position')
         ax1.set_ylabel('Mean SHAP Importance')
-        ax1.set_title('Position Importance: Promiscuous vs Individual')
-        ax1.set_xticks(x)
-        ax1.set_xticklabels(positions)
+        ax1.set_title('Position Importance: Promiscuous vs Individual', fontsize=16)
+        ax1.set_xticks(position_ticks)
+        ax1.set_xticklabels(position_labels)
         ax1.legend()
         
         # 2. Significance plot
@@ -221,36 +284,53 @@ class SHAPAnalysisMethods:
         ax2.axhline(y=0, color='black', linestyle='-', linewidth=0.5)
         ax2.set_xlabel('Position')
         ax2.set_ylabel('Difference (Promiscuous - Individual)')
-        ax2.set_title('Differences (red = p < 0.05)')
+        ax2.set_title('Differences (red = p < 0.05)', fontsize=16)
+        ax2.set_xticks([i for i in position_labels])
+        ax2.set_xticklabels(position_labels)
         
         # 3. Individual plastic comparison
         individual_data = analysis['individual_position_importance']
         for plastic in individual_data.keys():
             plastic_means = np.mean(individual_data[plastic], axis=0)
             ax3.plot(positions, plastic_means, 'o-', label=plastic, 
-                    color=SCIENTIFIC_COLORS['plastics'][plastic], linewidth=2)
+                    color=SCIENTIFIC_COLORS['plastics'][plastic], linewidth=2, markersize=4)
         
         prom_means_array = np.mean(analysis['promiscuous_position_importance'], axis=0)
         ax3.plot(positions, prom_means_array, 's-', label='Promiscuous', 
-                color=SCIENTIFIC_COLORS['plastics']['Promiscuous'], linewidth=3)
+                color=SCIENTIFIC_COLORS['plastics']['Promiscuous'], linewidth=3, markersize=5)
         
         ax3.set_xlabel('Position')
         ax3.set_ylabel('Mean SHAP Importance')
-        ax3.set_title('Position Profiles')
-        ax3.legend(bbox_to_anchor=(1.05, 1), loc='upper left')
+        ax3.set_title('Position Profiles', fontsize=16)
+        ax3.set_xticks([i for i in position_labels])
+        ax3.set_xticklabels(position_labels)
+        # Smaller legend font and better positioning
+        ax3.legend(bbox_to_anchor=(1.05, 1), loc='upper left', fontsize=10)
         
-        # 4. Effect sizes
+        # 4. Effect sizes with legend
         effect_sizes = [stats[f'position_{i}']['cohens_d'] for i in range(1, 13)]
         colors = ['red' if abs(d) > 0.5 else 'orange' if abs(d) > 0.2 else 'gray' for d in effect_sizes]
         
-        ax4.bar(positions, effect_sizes, color=colors, alpha=0.7)
+        bars = ax4.bar(positions, effect_sizes, color=colors, alpha=0.7)
         ax4.axhline(y=0, color='black', linestyle='-', linewidth=0.5)
         ax4.set_xlabel('Position')
         ax4.set_ylabel("Cohen's d")
-        ax4.set_title('Effect Sizes')
+        ax4.set_title('Effect Sizes', fontsize=16)
+        ax4.set_xticks([i for i in position_labels])
+        ax4.set_xticklabels(position_labels)
+        
+        # Add legend for effect sizes
+        from matplotlib.patches import Patch
+        legend_elements = [
+            Patch(facecolor='red', alpha=0.7, label='Large (|d| > 0.5)'),
+            Patch(facecolor='orange', alpha=0.7, label='Medium (|d| > 0.2)'),
+            Patch(facecolor='gray', alpha=0.7, label='Small (|d| ≤ 0.2)')
+        ]
+        ax4.legend(handles=legend_elements, loc='upper left', fontsize=9)
         
         plt.tight_layout()
-        save_path = self.save_dir / "position_analysis_promiscuous.png"
+        dirs = self._setup_directories()
+        save_path = dirs['visualizations'] / "position_analysis_promiscuous.png"
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
         plt.close()
         print(f"Saved to {save_path}")
@@ -297,7 +377,8 @@ class SHAPAnalysisMethods:
         ax2.set_yticks([0, 1])
         ax2.set_yticklabels(['vs PP', 'vs PET'])
         ax2.set_title('Significance (-log10 p-value)')
-        plt.colorbar(im, ax=ax2)
+        cbar = plt.colorbar(im, ax=ax2)
+        cbar.set_label('-log10(p-value)', rotation=270, labelpad=20)
         
         # 3. Profile comparison
         sel_profile = np.mean(analysis['selectivity_position_importance'], axis=0)
@@ -324,7 +405,8 @@ class SHAPAnalysisMethods:
         ax4.set_title('Position Selectivity Strength')
         
         plt.tight_layout()
-        save_path = self.save_dir / "position_analysis_pp_pet.png"
+        dirs = self._setup_directories()
+        save_path = dirs['visualizations'] / "position_analysis_pp_pet.png"
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
         plt.close()
         print(f"Saved to {save_path}")
@@ -373,7 +455,8 @@ class SHAPAnalysisMethods:
         ax4.axis('off')
         
         plt.tight_layout()
-        save_path = self.save_dir / f"position_analysis_{plastic_type.lower()}.png"
+        dirs = self._setup_directories()
+        save_path = dirs['visualizations'] / f"position_analysis_{plastic_type.lower()}.png"
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
         plt.close()
         print(f"Saved to {save_path}")
@@ -401,12 +484,16 @@ class SHAPAnalysisMethods:
         avg_shap = shap_results['average_shap_values']
         individual_shap = shap_results['individual_shap_values']
         
+        # Normalize SHAP values for fair comparison
+        avg_shap_normalized = self.normalize_shap_values(avg_shap, method='total_importance')
+        
         # Global amino acid importance (sum across positions)
-        avg_aa_importance = np.sum(np.abs(avg_shap), axis=1)  # (n_sequences, 18)
+        avg_aa_importance = np.sum(np.abs(avg_shap_normalized), axis=1)  # (n_sequences, 18)
         
         individual_aa_importance = {}
         for plastic, data in individual_shap.items():
-            individual_aa_importance[plastic] = np.sum(np.abs(data['shap_values']), axis=1)
+            plastic_shap_normalized = self.normalize_shap_values(data['shap_values'], method='total_importance')
+            individual_aa_importance[plastic] = np.sum(np.abs(plastic_shap_normalized), axis=1)
         
         # Average of individuals
         individual_stack = np.stack(list(individual_aa_importance.values()), axis=0)
@@ -449,10 +536,15 @@ class SHAPAnalysisMethods:
         pp_shap = shap_results['pp_shap_values']['shap_values']
         pet_shap = shap_results['pet_shap_values']['shap_values']
         
+        # Normalize SHAP values for fair comparison
+        diff_shap_normalized = self.normalize_shap_values(diff_shap, method='total_importance')
+        pp_shap_normalized = self.normalize_shap_values(pp_shap, method='total_importance')
+        pet_shap_normalized = self.normalize_shap_values(pet_shap, method='total_importance')
+        
         # Global amino acid importance
-        diff_aa_importance = np.sum(np.abs(diff_shap), axis=1)
-        pp_aa_importance = np.sum(np.abs(pp_shap), axis=1)
-        pet_aa_importance = np.sum(np.abs(pet_shap), axis=1)
+        diff_aa_importance = np.sum(np.abs(diff_shap_normalized), axis=1)
+        pp_aa_importance = np.sum(np.abs(pp_shap_normalized), axis=1)
+        pet_aa_importance = np.sum(np.abs(pet_shap_normalized), axis=1)
         
         # Statistical analysis
         aa_stats = {}
@@ -489,8 +581,11 @@ class SHAPAnalysisMethods:
         shap_values = shap_results['shap_values']
         plastic_type = shap_results['plastic_type']
         
+        # Normalize SHAP values for fair comparison
+        shap_values_normalized = self.normalize_shap_values(shap_values, method='total_importance')
+        
         # Global amino acid importance
-        aa_importance = np.sum(np.abs(shap_values), axis=1)
+        aa_importance = np.sum(np.abs(shap_values_normalized), axis=1)
         
         # Statistics
         aa_stats = {}
@@ -577,7 +672,8 @@ class SHAPAnalysisMethods:
         ax3.set_yticks(range(len(plastic_types)))
         ax3.set_yticklabels(plastic_types)
         ax3.set_title('Individual Plastic Importance')
-        plt.colorbar(im, ax=ax3)
+        cbar = plt.colorbar(im, ax=ax3)
+        cbar.set_label('SHAP Importance', rotation=270, labelpad=20)
         
         # 4. Difference profile
         differences = [aa_stats[aa]['difference'] for aa in amino_acids]
@@ -591,7 +687,8 @@ class SHAPAnalysisMethods:
         ax4.tick_params(axis='x', rotation=45)
         
         plt.tight_layout()
-        save_path = self.save_dir / "amino_acid_analysis_promiscuous.png"
+        dirs = self._setup_directories()
+        save_path = dirs['visualizations'] / "amino_acid_analysis_promiscuous.png"
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
         plt.close()
         print(f"Saved to {save_path}")
@@ -638,7 +735,8 @@ class SHAPAnalysisMethods:
         ax2.set_yticks([0, 1])
         ax2.set_yticklabels(['vs PP', 'vs PET'])
         ax2.set_title('Significance (-log10 p)')
-        plt.colorbar(im, ax=ax2)
+        cbar = plt.colorbar(im, ax=ax2)
+        cbar.set_label('-log10(p-value)', rotation=270, labelpad=20)
         
         # 3. Selectivity strength
         selectivity_strength = [abs(sel_means[i]) for i in range(len(amino_acids))]
@@ -665,7 +763,8 @@ class SHAPAnalysisMethods:
         ax4.legend()
         
         plt.tight_layout()
-        save_path = self.save_dir / "amino_acid_analysis_pp_pet.png"
+        dirs = self._setup_directories()
+        save_path = dirs['visualizations'] / "amino_acid_analysis_pp_pet.png"
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
         plt.close()
         print(f"Saved to {save_path}")
@@ -697,7 +796,8 @@ class SHAPAnalysisMethods:
         ax2.set_yticks(range(len(self.amino_acids)))
         ax2.set_yticklabels(self.amino_acids)
         ax2.set_title('Importance Across Sequences')
-        plt.colorbar(im, ax=ax2)
+        cbar = plt.colorbar(im, ax=ax2)
+        cbar.set_label('SHAP Importance', rotation=270, labelpad=20)
         
         # 3. Top vs bottom
         top_5 = analysis['summary']['top_5_aa']
@@ -725,13 +825,14 @@ class SHAPAnalysisMethods:
         ax4.axis('off')
         
         plt.tight_layout()
-        save_path = self.save_dir / f"amino_acid_analysis_{plastic_type.lower()}.png"
+        dirs = self._setup_directories()
+        save_path = dirs['visualizations'] / f"amino_acid_analysis_{plastic_type.lower()}.png"
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
         plt.close()
         print(f"Saved to {save_path}")
     
     def _save_results(self, results: Dict, filename: str):
-        """Save analysis results to JSON."""
+        """Save analysis results to organized directories."""
         def convert_numpy(obj):
             if isinstance(obj, np.ndarray):
                 return obj.tolist()
@@ -750,13 +851,55 @@ class SHAPAnalysisMethods:
             else:
                 return obj
         
-        converted_results = convert_numpy(results)
-        save_path = self.save_dir / f"{filename}.json"
+        # Setup directories
+        dirs = self._setup_directories()
         
-        with open(save_path, 'w') as f:
-            json.dump(converted_results, f, indent=2)
+        # Separate sequences and raw data from analysis summaries
+        sequences = results.get('sequences', [])
+        analysis_summary = {k: v for k, v in results.items() if k != 'sequences'}
         
-        print(f"Saved results to {save_path}")
+        # Save sequences separately 
+        if sequences:
+            sequences_data = {
+                'sequences': sequences,
+                'n_sequences': len(sequences),
+                'analysis_type': results.get('analysis_type', 'unknown')
+            }
+            sequences_path = dirs['raw_data'] / f"{filename}_sequences.json"
+            with open(sequences_path, 'w') as f:
+                json.dump(sequences_data, f, indent=2)
+            print(f"Saved sequences to {sequences_path}")
+        
+        # Save analysis summary (without large arrays)
+        summary_data = {}
+        for key, value in analysis_summary.items():
+            # Skip large numpy arrays in summary, keep only statistics
+            if key.endswith('_statistics') or key == 'summary' or key == 'analysis_type':
+                summary_data[key] = convert_numpy(value)
+            elif key.endswith('_importance') and isinstance(value, dict):
+                # For nested dictionaries, only keep statistics
+                summary_data[key] = {k: v for k, v in value.items() 
+                                   if not isinstance(v, np.ndarray)}
+        
+        summary_path = dirs['reports'] / f"{filename}_summary.json"
+        with open(summary_path, 'w') as f:
+            json.dump(summary_data, f, indent=2)
+        print(f"Saved analysis summary to {summary_path}")
+        
+        # Save raw arrays separately if needed (for advanced analysis)
+        raw_data = {}
+        for key, value in analysis_summary.items():
+            if isinstance(value, np.ndarray):
+                raw_data[key] = value
+            elif isinstance(value, dict):
+                for subkey, subvalue in value.items():
+                    if isinstance(subvalue, np.ndarray):
+                        raw_data[f"{key}_{subkey}"] = subvalue
+        
+        if raw_data:
+            raw_path = dirs['raw_data'] / f"{filename}_arrays.npz"
+            np.savez_compressed(raw_path, **raw_data)
+            print(f"Saved raw arrays to {raw_path}")
     
     def generate_comprehensive_report(self, shap_results: Dict) -> Dict:
         """Generate comprehensive analysis report."""

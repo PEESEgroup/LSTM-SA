@@ -30,6 +30,9 @@ class PromiscuousWrapper(torch.nn.Module):
         super().__init__()
         self.models = models
         self.plastic_types = list(models.keys())
+        # Set all models to training mode for SHAP gradient computation
+        for model_wrapper in self.models.values():
+            model_wrapper.model.train()
         
     def forward(self, x):
         # x shape: (batch_size, 12, 18) - already batched by SHAP
@@ -57,6 +60,9 @@ class PP_PET_Wrapper(torch.nn.Module):
         super().__init__()
         self.pp_model = pp_model
         self.pet_model = pet_model
+        # Set models to training mode for SHAP gradient computation
+        self.pp_model.model.train()
+        self.pet_model.model.train()
         
     def forward(self, x):
         # x shape: (batch_size, 12, 18) - already batched by SHAP
@@ -183,12 +189,17 @@ class PeptideSHAPAnalyzer:
         """Initialize SHAP explainers for all models."""
         print("Initializing SHAP explainers...")
         
-        # Handle cuDNN for DeepExplainer compatibility with LSTMs
-        # original_cudnn_enabled = None
-        # if self.explainer_type == 'deep':
-        #     print("Disabling cuDNN for DeepExplainer compatibility with LSTM models...")
-        #     original_cudnn_enabled = torch.backends.cudnn.enabled
-        #     torch.backends.cudnn.enabled = False
+        # Handle cuDNN for LSTM gradient computation
+        original_cudnn_enabled = None
+        if self.explainer_type in ['deep', 'gradient']:
+            print(f"Configuring cuDNN for {self.explainer_type} explainer LSTM compatibility...")
+            original_cudnn_enabled = torch.backends.cudnn.enabled
+            # For gradient explainer with LSTM, we may need to disable cuDNN for stability
+            if self.explainer_type == 'gradient':
+                torch.backends.cudnn.enabled = False
+                print("Disabled cuDNN for gradient computation stability with LSTM")
+            else:
+                torch.backends.cudnn.enabled = False
         # Initialize explainer for promiscuous wrapper
         if self.plastic_type == "promiscuous":
             self._load_trained_models(model_paths)
@@ -201,6 +212,8 @@ class PeptideSHAPAnalyzer:
             self.explainers['promiscuous'] = explainer
             print("Initialized explainer for promiscuous wrapper")
             for plastic_type, score_model in self.models.items():
+                # Ensure individual models are also in training mode
+                score_model.model.train()
                 explainer = self._create_explainer(score_model.model, self.background_data)
                 self.explainers[plastic_type] = explainer
                 print(f"Initialized explainer for {plastic_type} with random background")
@@ -216,6 +229,8 @@ class PeptideSHAPAnalyzer:
                 self.explainers['pp_pet'] = explainer
                 print("Initialized explainer for PP-PET wrapper")
                 for plastic_type, score_model in self.models.items():
+                    # Ensure individual models are also in training mode
+                    score_model.model.train()
                     explainer = self._create_explainer(score_model.model, self.background_data)
                     self.explainers[plastic_type] = explainer
                     print(f"Initialized explainer for {plastic_type} with random background")
@@ -226,6 +241,8 @@ class PeptideSHAPAnalyzer:
                 if set(self.models.keys()) != required_keys:
                     raise AssertionError(f"Need {self.plastic_type} model for {self.plastic_type} analysis, found: {list(self.models.keys())}")
                 self._prepare_plastic_background(n_samples)
+                # Ensure model is in training mode
+                self.models[self.plastic_type].model.train()
                 explainer = self._create_explainer(self.models[self.plastic_type].model, self.plastic_backgrounds[self.plastic_type])
                 self.explainers[self.plastic_type] = explainer 
                 print(f"Initialized explainer for {self.plastic_type} with plastic-specific background")
@@ -235,12 +252,15 @@ class PeptideSHAPAnalyzer:
         print(f"Successfully initialized {len(self.explainers)} {self.explainer_type} explainers")
         
         # Restore cuDNN settings if they were changed
-        # if original_cudnn_enabled is not None:
-        #     torch.backends.cudnn.enabled = original_cudnn_enabled
-        #     print(f"Restored cuDNN setting to: {original_cudnn_enabled}")
+        if original_cudnn_enabled is not None:
+            torch.backends.cudnn.enabled = original_cudnn_enabled
+            print(f"Restored cuDNN setting to: {original_cudnn_enabled}")
     
     def _create_explainer(self, model, background_data):
         """Create SHAP explainer with the specified type."""
+        # Ensure model is in training mode for gradient computation
+        model.train()
+        
         if self.explainer_type == 'gradient':
             return shap.GradientExplainer(model, background_data)
         else:
@@ -250,6 +270,15 @@ class PeptideSHAPAnalyzer:
         """Generate SHAP values with proper batching to handle memory constraints."""
         X = X.to(self.device)
         n_sequences = X.size(0)
+        
+        # Ensure model is in training mode before generating SHAP values
+        # Handle different explainer types
+        if hasattr(explainer, 'model'):
+            explainer.model.train()
+        elif hasattr(explainer, 'explainer') and hasattr(explainer.explainer, 'model'):
+            explainer.explainer.model.train()
+        elif hasattr(explainer, 'expected_model'):
+            explainer.expected_model.train()
         
         if n_sequences <= self.batch_size:
             # Small enough to process in one batch
@@ -275,6 +304,10 @@ class PeptideSHAPAnalyzer:
         print(f"Generating SHAP values for {plastic_type}...")
         
         try:
+            # Ensure model is in training mode
+            if plastic_type in self.models:
+                self.models[plastic_type].model.train()
+            
             # Convert sequences to one-hot
             X = self._one_hot_encode_sequences(sequences)
             X = torch.from_numpy(X).float().requires_grad_(True)
@@ -302,6 +335,12 @@ class PeptideSHAPAnalyzer:
         print("Generating SHAP values for promiscuous analysis...")
         
         try:
+            # Ensure all models in promiscuous wrapper are in training mode
+            if self.prom_wrapper is not None:
+                self.prom_wrapper.train()
+                for model_wrapper in self.prom_wrapper.models.values():
+                    model_wrapper.model.train()
+            
             # Convert sequences to one-hot
             X = self._one_hot_encode_sequences(sequences)
             X = torch.from_numpy(X).float().requires_grad_(True)
