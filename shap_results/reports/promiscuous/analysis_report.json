@@ -1,0 +1,426 @@
+{
+  "position_statistics": {
+    "position_1": {
+      "promiscuous_mean": 0.07237035252074481,
+      "promiscuous_std": 0.028566349130419708,
+      "individual_mean": 0.08452898688459953,
+      "individual_std": 0.022112536853584306,
+      "difference": -0.012158634363854748,
+      "t_statistic": [
+        -18.767448654406135
+      ],
+      "p_value": [
+        1.5084707983527336e-67
+      ],
+      "cohens_d": -0.47598628864042514,
+      "significant": [
+        true
+      ]
+    },
+    "position_2": {
+      "promiscuous_mean": 0.1252717897060169,
+      "promiscuous_std": 0.06569830501487951,
+      "individual_mean": 0.1243688371157329,
+      "individual_std": 0.04852202664716318,
+      "difference": 0.0009029525902839997,
+      "t_statistic": [
+        0.796943932783371
+      ],
+      "p_value": [
+        0.42567295345723966
+      ],
+      "cohens_d": 0.015634922295003264,
+      "significant": [
+        false
+      ]
+    },
+    "position_3": {
+      "promiscuous_mean": 0.09802639254106978,
+      "promiscuous_std": 0.046252695408441034,
+      "individual_mean": 0.09512516761500729,
+      "individual_std": 0.035722292356442045,
+      "difference": 0.0029012249260625066,
+      "t_statistic": [
+        4.674296881618653
+      ],
+      "p_value": [
+        3.3536992209976535e-06
+      ],
+      "cohens_d": 0.07020628489698913,
+      "significant": [
+        true
+      ]
+    },
+    "position_4": {
+      "promiscuous_mean": 0.12618690776251532,
+      "promiscuous_std": 0.060025677054045955,
+      "individual_mean": 0.11334004997467144,
+      "individual_std": 0.04447445415399347,
+      "difference": 0.012846857787843865,
+      "t_statistic": [
+        18.078255138348787
+      ],
+      "p_value": [
+        2.023941463835274e-63
+      ],
+      "cohens_d": 0.24319442136859498,
+      "significant": [
+        true
+      ]
+    },
+    "position_5": {
+      "promiscuous_mean": 0.06188719271661744,
+      "promiscuous_std": 0.035621473365376084,
+      "individual_mean": 0.06500741163758221,
+      "individual_std": 0.027153016905012126,
+      "difference": -0.003120218920964776,
+      "t_statistic": [
+        -6.816639437010096
+      ],
+      "p_value": [
+        1.609904086243662e-11
+      ],
+      "cohens_d": -0.098517998925017,
+      "significant": [
+        true
+      ]
+    },
+    "position_6": {
+      "promiscuous_mean": 0.051137186253556254,
+      "promiscuous_std": 0.022064875458069646,
+      "individual_mean": 0.06159134448107561,
+      "individual_std": 0.01668860426399597,
+      "difference": -0.010454158227519347,
+      "t_statistic": [
+        -27.57980325090331
+      ],
+      "p_value": [
+        5.979689363951142e-125
+      ],
+      "cohens_d": -0.5344029516301091,
+      "significant": [
+        true
+      ]
+    },
+    "position_7": {
+      "promiscuous_mean": 0.10348282943859767,
+      "promiscuous_std": 0.035730919703161404,
+      "individual_mean": 0.10120336470504608,
+      "individual_std": 0.024328983101282856,
+      "difference": 0.0022794647335515803,
+      "t_statistic": [
+        4.242118187945752
+      ],
+      "p_value": [
+        2.419901982160686e-05
+      ],
+      "cohens_d": 0.07457442794747653,
+      "significant": [
+        true
+      ]
+    },
+    "position_8": {
+      "promiscuous_mean": 0.06425609460993431,
+      "promiscuous_std": 0.02066629051726067,
+      "individual_mean": 0.06628082114159554,
+      "individual_std": 0.01443446400810257,
+      "difference": -0.0020247265316612265,
+      "t_statistic": [
+        -5.427260620380807
+      ],
+      "p_value": [
+        7.182813357123749e-08
+      ],
+      "cohens_d": -0.11359021295102385,
+      "significant": [
+        true
+      ]
+    },
+    "position_9": {
+      "promiscuous_mean": 0.045239023389527525,
+      "promiscuous_std": 0.009054713813594966,
+      "individual_mean": 0.060317517163343756,
+      "individual_std": 0.00943601979142176,
+      "difference": -0.015078493773816233,
+      "t_statistic": [
+        -43.53982640485187
+      ],
+      "p_value": [
+        5.063886289961643e-233
+      ],
+      "cohens_d": -1.63057768209224,
+      "significant": [
+        true
+      ]
+    },
+    "position_10": {
+      "promiscuous_mean": 0.10342558693824822,
+      "promiscuous_std": 0.016499520147774647,
+      "individual_mean": 0.09053173162097525,
+      "individual_std": 0.011828735086369991,
+      "difference": 0.012893855317272978,
+      "t_statistic": [
+        42.82940365335523
+      ],
+      "p_value": [
+        2.2626714242883352e-228
+      ],
+      "cohens_d": 0.8981905565872574,
+      "significant": [
+        true
+      ]
+    },
+    "position_11": {
+      "promiscuous_mean": 0.052462042234909544,
+      "promiscuous_std": 0.010202128639084644,
+      "individual_mean": 0.05434149595391276,
+      "individual_std": 0.00821252122666349,
+      "difference": -0.001879453719003204,
+      "t_statistic": [
+        -8.741500863495402
+      ],
+      "p_value": [
+        9.587189046861976e-18
+      ],
+      "cohens_d": -0.20294480549908595,
+      "significant": [
+        true
+      ]
+    },
+    "position_12": {
+      "promiscuous_mean": 0.09625460160791113,
+      "promiscuous_std": 0.010119466989985351,
+      "individual_mean": 0.08336326896510254,
+      "individual_std": 0.008605580708248581,
+      "difference": 0.012891332642808574,
+      "t_statistic": [
+        54.30338518458624
+      ],
+      "p_value": [
+        2.3208966008354622e-300
+      ],
+      "cohens_d": 1.3724297662492284,
+      "significant": [
+        true
+      ]
+    }
+  },
+  "amino_acid_statistics": {
+    "A": {
+      "promiscuous_mean": 0.034710170362476915,
+      "individual_mean": 0.031190077269495305,
+      "difference": 0.003520093092981614,
+      "p_value": [
+        6.528642514084161e-103
+      ],
+      "cohens_d": 0.7827602890024448,
+      "significant": [
+        true
+      ]
+    },
+    "D": {
+      "promiscuous_mean": 0.03595330180126123,
+      "individual_mean": 0.03332117802771317,
+      "difference": 0.002632123773548055,
+      "p_value": [
+        3.969986387895886e-55
+      ],
+      "cohens_d": 0.5436892718734141,
+      "significant": [
+        true
+      ]
+    },
+    "E": {
+      "promiscuous_mean": 0.02344563675898007,
+      "individual_mean": 0.02383862710163505,
+      "difference": -0.0003929903426549773,
+      "p_value": [
+        0.004240678393923746
+      ],
+      "cohens_d": -0.08106979547329912,
+      "significant": [
+        true
+      ]
+    },
+    "F": {
+      "promiscuous_mean": 0.019485000864528455,
+      "individual_mean": 0.029948647934539288,
+      "difference": -0.010463647070010835,
+      "p_value": [
+        2.0037497198127135e-200
+      ],
+      "cohens_d": -0.5471810286219289,
+      "significant": [
+        true
+      ]
+    },
+    "G": {
+      "promiscuous_mean": 0.04363927266537538,
+      "individual_mean": 0.039448100446478944,
+      "difference": 0.004191172218896433,
+      "p_value": [
+        1.0802465627219063e-89
+      ],
+      "cohens_d": 0.8304315240859773,
+      "significant": [
+        true
+      ]
+    },
+    "H": {
+      "promiscuous_mean": 0.03980287779580712,
+      "individual_mean": 0.042980469849507784,
+      "difference": -0.0031775920537006606,
+      "p_value": [
+        3.955735719060601e-27
+      ],
+      "cohens_d": -0.17261493190010216,
+      "significant": [
+        true
+      ]
+    },
+    "I": {
+      "promiscuous_mean": 0.01488834876470759,
+      "individual_mean": 0.02193910049206358,
+      "difference": -0.007050751727355989,
+      "p_value": [
+        1.0964727266871983e-162
+      ],
+      "cohens_d": -0.7778167890406616,
+      "significant": [
+        true
+      ]
+    },
+    "K": {
+      "promiscuous_mean": 0.014187079068742047,
+      "individual_mean": 0.018082944716989506,
+      "difference": -0.003895865648247458,
+      "p_value": [
+        1.717339864732639e-139
+      ],
+      "cohens_d": -0.7203071061279718,
+      "significant": [
+        true
+      ]
+    },
+    "L": {
+      "promiscuous_mean": 0.02540778525705927,
+      "individual_mean": 0.03619539474978128,
+      "difference": -0.010787609492722013,
+      "p_value": [
+        7.647842863401455e-218
+      ],
+      "cohens_d": -0.8281326222664737,
+      "significant": [
+        true
+      ]
+    },
+    "M": {
+      "promiscuous_mean": 0.044112091410994966,
+      "individual_mean": 0.051239504104907664,
+      "difference": -0.0071274126939127064,
+      "p_value": [
+        1.7800207646999858e-91
+      ],
+      "cohens_d": -0.32678548849132855,
+      "significant": [
+        true
+      ]
+    },
+    "N": {
+      "promiscuous_mean": 0.02333998394201073,
+      "individual_mean": 0.024033192264848985,
+      "difference": -0.0006932083228382551,
+      "p_value": [
+        1.5067716984040727e-07
+      ],
+      "cohens_d": -0.16884194439092426,
+      "significant": [
+        true
+      ]
+    },
+    "Q": {
+      "promiscuous_mean": 0.018852390534504555,
+      "individual_mean": 0.02331607742388743,
+      "difference": -0.004463686889382871,
+      "p_value": [
+        3.915237989467201e-103
+      ],
+      "cohens_d": -0.7064740662913318,
+      "significant": [
+        true
+      ]
+    },
+    "R": {
+      "promiscuous_mean": 0.16542992684826296,
+      "individual_mean": 0.1619186444375547,
+      "difference": 0.0035112824107082653,
+      "p_value": [
+        7.128261712878013e-11
+      ],
+      "cohens_d": 0.08283040028264886,
+      "significant": [
+        true
+      ]
+    },
+    "S": {
+      "promiscuous_mean": 0.0358846363748324,
+      "individual_mean": 0.0328411715638555,
+      "difference": 0.0030434648109769055,
+      "p_value": [
+        2.7020425466541543e-59
+      ],
+      "cohens_d": 0.6133121888270056,
+      "significant": [
+        true
+      ]
+    },
+    "T": {
+      "promiscuous_mean": 0.0376500795330536,
+      "individual_mean": 0.03321910754744573,
+      "difference": 0.004430971985607866,
+      "p_value": [
+        7.015913442628402e-124
+      ],
+      "cohens_d": 0.8286777370239492,
+      "significant": [
+        true
+      ]
+    },
+    "V": {
+      "promiscuous_mean": 0.018661646245061916,
+      "individual_mean": 0.019395651567570105,
+      "difference": -0.0007340053225081935,
+      "p_value": [
+        9.603438471163183e-11
+      ],
+      "cohens_d": -0.15328937178835098,
+      "significant": [
+        true
+      ]
+    },
+    "W": {
+      "promiscuous_mean": 0.39363875520937,
+      "individual_mean": 0.3587471861483898,
+      "difference": 0.0348915690609801,
+      "p_value": [
+        1.458969912283615e-267
+      ],
+      "cohens_d": 0.727064707231003,
+      "significant": [
+        true
+      ]
+    },
+    "Y": {
+      "promiscuous_mean": 0.010911016282619774,
+      "individual_mean": 0.018344921611981084,
+      "difference": -0.007433905329361311,
+      "p_value": [
+        5.352896741678895e-182
+      ],
+      "cohens_d": -0.8083555910661457,
+      "significant": [
+        true
+      ]
+    }
+  }
+}
