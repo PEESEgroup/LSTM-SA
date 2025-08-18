@@ -2,7 +2,6 @@ import numpy as np
 import json
 from typing import Dict, List, Tuple, Optional, Union
 from pathlib import Path
-from scipy.stats import ttest_rel
 
 class SHAPAnalysis:
     """Core SHAP analysis methods without plotting functionality."""
@@ -91,41 +90,39 @@ class SHAPAnalysis:
             plastic_shap_normalized = self.normalize_shap_values(plastic_shap, method='total_importance')
             individual_position_importance[plastic] = np.sum(np.abs(plastic_shap_normalized), axis=2)
         
-        # Average of individuals for comparison
-        individual_stack = np.stack(list(individual_position_importance.values()), axis=0)
-        avg_individual_importance = np.mean(individual_stack, axis=0)
-        
-        # Statistical analysis: paired t-test for each position
-        position_stats = {}
+        # Calculate statistics for promiscuous model
+        promiscuous_stats = {}
         for pos in range(12):
             prom_pos = avg_position_importance[:, pos]
-            indiv_pos = avg_individual_importance[:, pos]
-            
-            t_stat, p_val = ttest_rel(prom_pos, indiv_pos)
-            cohens_d = (np.mean(prom_pos) - np.mean(indiv_pos)) / np.sqrt((np.var(prom_pos) + np.var(indiv_pos)) / 2)
-            
-            position_stats[f'position_{pos+1}'] = {
-                'promiscuous_mean': np.mean(prom_pos),
-                'promiscuous_std': np.std(prom_pos),
-                'individual_mean': np.mean(indiv_pos),
-                'individual_std': np.std(indiv_pos),
-                'difference': np.mean(prom_pos - indiv_pos),
-                't_statistic': t_stat,
-                'p_value': p_val,
-                'cohens_d': cohens_d,
-                'significant': p_val < 0.05
+            promiscuous_stats[f'position_{pos+1}'] = {
+                'mean': np.mean(prom_pos),
+                'std': np.std(prom_pos),
+                'median': np.median(prom_pos),
+                'min': np.min(prom_pos),
+                'max': np.max(prom_pos)
             }
+        
+        # Calculate statistics for individual plastic models
+        individual_stats = {}
+        for plastic, importance_matrix in individual_position_importance.items():
+            individual_stats[plastic] = {}
+            for pos in range(12):
+                plastic_pos = importance_matrix[:, pos]
+                individual_stats[plastic][f'position_{pos+1}'] = {
+                    'mean': np.mean(plastic_pos),
+                    'std': np.std(plastic_pos),
+                    'median': np.median(plastic_pos),
+                    'min': np.min(plastic_pos),
+                    'max': np.max(plastic_pos)
+                }
         
         return {
             'analysis_type': 'promiscuous',
             'sequences': sequences,
             'promiscuous_position_importance': avg_position_importance,
             'individual_position_importance': individual_position_importance,
-            'position_statistics': position_stats,
-            'summary': {
-                'significant_positions': [k for k, v in position_stats.items() if v['significant']],
-                'mean_effect_size': np.mean([v['cohens_d'] for v in position_stats.values()])
-            }
+            'promiscuous_position_statistics': promiscuous_stats,
+            'individual_position_statistics': individual_stats
         }
     
     def _analyze_pp_pet_positions(self, shap_results: Dict) -> Dict:
@@ -145,25 +142,40 @@ class SHAPAnalysis:
         pp_position_importance = np.sum(np.abs(pp_shap_normalized), axis=2)
         pet_position_importance = np.sum(np.abs(pet_shap_normalized), axis=2)
         
-        # Statistical analysis
-        position_stats = {}
+        # Calculate statistics for selectivity model (PP-PET difference)
+        selectivity_stats = {}
         for pos in range(12):
             diff_pos = diff_position_importance[:, pos]
+            selectivity_stats[f'position_{pos+1}'] = {
+                'mean': np.mean(diff_pos),
+                'std': np.std(diff_pos),
+                'median': np.median(diff_pos),
+                'min': np.min(diff_pos),
+                'max': np.max(diff_pos)
+            }
+        
+        # Calculate statistics for PP model
+        pp_stats = {}
+        for pos in range(12):
             pp_pos = pp_position_importance[:, pos]
+            pp_stats[f'position_{pos+1}'] = {
+                'mean': np.mean(pp_pos),
+                'std': np.std(pp_pos),
+                'median': np.median(pp_pos),
+                'min': np.min(pp_pos),
+                'max': np.max(pp_pos)
+            }
+        
+        # Calculate statistics for PET model
+        pet_stats = {}
+        for pos in range(12):
             pet_pos = pet_position_importance[:, pos]
-            
-            t_stat_pp, p_val_pp = ttest_rel(diff_pos, pp_pos)
-            t_stat_pet, p_val_pet = ttest_rel(diff_pos, pet_pos)
-            
-            position_stats[f'position_{pos+1}'] = {
-                'selectivity_mean': np.mean(diff_pos),
-                'selectivity_std': np.std(diff_pos),
-                'pp_mean': np.mean(pp_pos),
-                'pet_mean': np.mean(pet_pos),
-                'p_val_vs_pp': p_val_pp,
-                'p_val_vs_pet': p_val_pet,
-                'significant_vs_pp': p_val_pp < 0.05,
-                'significant_vs_pet': p_val_pet < 0.05
+            pet_stats[f'position_{pos+1}'] = {
+                'mean': np.mean(pet_pos),
+                'std': np.std(pet_pos),
+                'median': np.median(pet_pos),
+                'min': np.min(pet_pos),
+                'max': np.max(pet_pos)
             }
         
         return {
@@ -172,7 +184,9 @@ class SHAPAnalysis:
             'selectivity_position_importance': diff_position_importance,
             'pp_position_importance': pp_position_importance,
             'pet_position_importance': pet_position_importance,
-            'position_statistics': position_stats
+            'selectivity_position_statistics': selectivity_stats,
+            'pp_position_statistics': pp_stats,
+            'pet_position_statistics': pet_stats
         }
     
     def _analyze_single_plastic_positions(self, shap_results: Dict) -> Dict:
@@ -233,38 +247,39 @@ class SHAPAnalysis:
             plastic_shap_normalized = self.normalize_shap_values(data['shap_values'], method='total_importance')
             individual_aa_importance[plastic] = np.sum(np.abs(plastic_shap_normalized), axis=1)
         
-        # Average of individuals
-        individual_stack = np.stack(list(individual_aa_importance.values()), axis=0)
-        avg_individual_aa = np.mean(individual_stack, axis=0)
-        
-        # Statistical analysis
-        aa_stats = {}
+        # Calculate statistics for promiscuous model
+        promiscuous_aa_stats = {}
         for aa_idx, aa in enumerate(self.amino_acids):
             prom_aa = avg_aa_importance[:, aa_idx]
-            indiv_aa = avg_individual_aa[:, aa_idx]
-            
-            t_stat, p_val = ttest_rel(prom_aa, indiv_aa)
-            cohens_d = (np.mean(prom_aa) - np.mean(indiv_aa)) / np.sqrt((np.var(prom_aa) + np.var(indiv_aa)) / 2)
-            
-            aa_stats[aa] = {
-                'promiscuous_mean': np.mean(prom_aa),
-                'individual_mean': np.mean(indiv_aa),
-                'difference': np.mean(prom_aa - indiv_aa),
-                'p_value': p_val,
-                'cohens_d': cohens_d,
-                'significant': p_val < 0.05
+            promiscuous_aa_stats[aa] = {
+                'mean': np.mean(prom_aa),
+                'std': np.std(prom_aa),
+                'median': np.median(prom_aa),
+                'min': np.min(prom_aa),
+                'max': np.max(prom_aa)
             }
+        
+        # Calculate statistics for individual plastic models
+        individual_aa_stats = {}
+        for plastic, aa_importance_matrix in individual_aa_importance.items():
+            individual_aa_stats[plastic] = {}
+            for aa_idx, aa in enumerate(self.amino_acids):
+                plastic_aa = aa_importance_matrix[:, aa_idx]
+                individual_aa_stats[plastic][aa] = {
+                    'mean': np.mean(plastic_aa),
+                    'std': np.std(plastic_aa),
+                    'median': np.median(plastic_aa),
+                    'min': np.min(plastic_aa),
+                    'max': np.max(plastic_aa)
+                }
         
         return {
             'analysis_type': 'promiscuous',
             'sequences': sequences,
             'promiscuous_aa_importance': avg_aa_importance,
             'individual_aa_importance': individual_aa_importance,
-            'amino_acid_statistics': aa_stats,
-            'summary': {
-                'significant_amino_acids': [aa for aa, stats in aa_stats.items() if stats['significant']],
-                'most_differential_aa': max(aa_stats.items(), key=lambda x: abs(x[1]['cohens_d']))[0]
-            }
+            'promiscuous_aa_statistics': promiscuous_aa_stats,
+            'individual_aa_statistics': individual_aa_stats
         }
     
     def _analyze_pp_pet_amino_acids(self, shap_results: Dict) -> Dict:
@@ -284,24 +299,40 @@ class SHAPAnalysis:
         pp_aa_importance = np.sum(np.abs(pp_shap_normalized), axis=1)
         pet_aa_importance = np.sum(np.abs(pet_shap_normalized), axis=1)
         
-        # Statistical analysis
-        aa_stats = {}
+        # Calculate statistics for selectivity model (PP-PET difference)
+        selectivity_aa_stats = {}
         for aa_idx, aa in enumerate(self.amino_acids):
             diff_aa = diff_aa_importance[:, aa_idx]
+            selectivity_aa_stats[aa] = {
+                'mean': np.mean(diff_aa),
+                'std': np.std(diff_aa),
+                'median': np.median(diff_aa),
+                'min': np.min(diff_aa),
+                'max': np.max(diff_aa)
+            }
+        
+        # Calculate statistics for PP model
+        pp_aa_stats = {}
+        for aa_idx, aa in enumerate(self.amino_acids):
             pp_aa = pp_aa_importance[:, aa_idx]
+            pp_aa_stats[aa] = {
+                'mean': np.mean(pp_aa),
+                'std': np.std(pp_aa),
+                'median': np.median(pp_aa),
+                'min': np.min(pp_aa),
+                'max': np.max(pp_aa)
+            }
+        
+        # Calculate statistics for PET model
+        pet_aa_stats = {}
+        for aa_idx, aa in enumerate(self.amino_acids):
             pet_aa = pet_aa_importance[:, aa_idx]
-            
-            t_stat_pp, p_val_pp = ttest_rel(diff_aa, pp_aa)
-            t_stat_pet, p_val_pet = ttest_rel(diff_aa, pet_aa)
-            
-            aa_stats[aa] = {
-                'selectivity_mean': np.mean(diff_aa),
-                'pp_mean': np.mean(pp_aa),
-                'pet_mean': np.mean(pet_aa),
-                'p_val_vs_pp': p_val_pp,
-                'p_val_vs_pet': p_val_pet,
-                'significant_vs_pp': p_val_pp < 0.05,
-                'significant_vs_pet': p_val_pet < 0.05
+            pet_aa_stats[aa] = {
+                'mean': np.mean(pet_aa),
+                'std': np.std(pet_aa),
+                'median': np.median(pet_aa),
+                'min': np.min(pet_aa),
+                'max': np.max(pet_aa)
             }
         
         return {
@@ -310,7 +341,9 @@ class SHAPAnalysis:
             'selectivity_aa_importance': diff_aa_importance,
             'pp_aa_importance': pp_aa_importance,
             'pet_aa_importance': pet_aa_importance,
-            'amino_acid_statistics': aa_stats
+            'selectivity_aa_statistics': selectivity_aa_stats,
+            'pp_aa_statistics': pp_aa_stats,
+            'pet_aa_statistics': pet_aa_stats
         }
     
     def _analyze_single_plastic_amino_acids(self, shap_results: Dict) -> Dict:
