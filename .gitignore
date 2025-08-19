@@ -10,6 +10,7 @@ onehot_train_val_test/
 *.npz
 *.png
 *.csv
+*.xlsx
 
 # Model weights and large model files
 ScoreModel_Results_onehot/*/Trained_Models/*.pth
@@ -23,7 +24,7 @@ ScoreModel_Results_onehot/*/Trained_Models/*.joblib
 simulated_annealing/Results/*/sa_log.txt
 simulated_annealing/Results/*/*/sa_log.txt
 
-Data/*
+!Data/*
 All_sequences_analysis/*
 
 *.log
