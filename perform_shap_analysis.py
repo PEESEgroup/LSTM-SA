@@ -11,30 +11,6 @@ class SHAPAnalysis:
         self.amino_acids = analyzer.amino_acids
         self.save_dir = analyzer.save_dir
         
-    def normalize_shap_values(self, shap_values: np.ndarray, method: str = 'total_importance') -> np.ndarray:
-        """
-        Normalize SHAP values for fair comparison across models.
-        
-        Args:
-            shap_values: Array of shape (n_sequences, 12, 18)
-            method: 'total_importance' (L1 norm) or 'max_importance' (max norm)
-            
-        Returns:
-            Normalized SHAP values of same shape
-        """
-        if method == 'total_importance':
-            # Each sequence sums to 1.0 across all positions/amino acids
-            total_importance = np.sum(np.abs(shap_values), axis=(1,2), keepdims=True)
-            return shap_values / (total_importance + 1e-8)
-        
-        elif method == 'max_importance':
-            # Scale by maximum absolute importance per sequence
-            max_importance = np.max(np.abs(shap_values), axis=(1,2), keepdims=True)
-            return shap_values / (max_importance + 1e-8)
-        
-        else:
-            raise ValueError(f"Unknown normalization method: {method}")
-    
     def _setup_directories(self, analysis_type: str = None):
         """Setup organized directory structure for SHAP results."""
         base_dir = self.save_dir.parent.parent  # Go up from explanations/{plastic_type}
@@ -77,18 +53,19 @@ class SHAPAnalysis:
         avg_shap = shap_results['average_shap_values']  # (n_sequences, 12, 18)
         individual_shap = shap_results['individual_shap_values']
         
-        # Normalize SHAP values for fair comparison
-        avg_shap_normalized = self.normalize_shap_values(avg_shap, method='total_importance')
+        # Flip sign for intuitive interpretation (negative SHAP = better binding = positive importance)
+        avg_shap_flipped = -avg_shap
         
-        # Calculate position importance (sum of absolute SHAP values across amino acids)
-        avg_position_importance = np.sum(np.abs(avg_shap_normalized), axis=2)  # (n_sequences, 12)
+        # Calculate position importance (sum of SHAP values across amino acids)
+        avg_position_importance = np.sum(avg_shap_flipped, axis=2)  # (n_sequences, 12)
         
-        # Calculate for individual plastics with normalization
+        # Calculate for individual plastics
         individual_position_importance = {}
         for plastic, data in individual_shap.items():
             plastic_shap = data['shap_values']
-            plastic_shap_normalized = self.normalize_shap_values(plastic_shap, method='total_importance')
-            individual_position_importance[plastic] = np.sum(np.abs(plastic_shap_normalized), axis=2)
+            # Flip sign for intuitive interpretation (negative SHAP = better binding = positive importance)
+            plastic_shap_flipped = -plastic_shap
+            individual_position_importance[plastic] = np.sum(plastic_shap_flipped, axis=2)
         
         # Calculate statistics for promiscuous model
         promiscuous_stats = {}
@@ -132,15 +109,16 @@ class SHAPAnalysis:
         pp_shap = shap_results['pp_shap_values']['shap_values']
         pet_shap = shap_results['pet_shap_values']['shap_values']
         
-        # Normalize SHAP values for fair comparison
-        diff_shap_normalized = self.normalize_shap_values(diff_shap, method='total_importance')
-        pp_shap_normalized = self.normalize_shap_values(pp_shap, method='total_importance')
-        pet_shap_normalized = self.normalize_shap_values(pet_shap, method='total_importance')
+        # Flip sign for individual models (negative SHAP = better binding = positive importance)
+        pp_shap_flipped = -pp_shap
+        pet_shap_flipped = -pet_shap
+        # Flip sign for selectivity too (negative diff = PP better = should be positive)
+        diff_shap_flipped = -diff_shap
         
         # Calculate position importance
-        diff_position_importance = np.sum(np.abs(diff_shap_normalized), axis=2)
-        pp_position_importance = np.sum(np.abs(pp_shap_normalized), axis=2)
-        pet_position_importance = np.sum(np.abs(pet_shap_normalized), axis=2)
+        diff_position_importance = np.sum(diff_shap_flipped, axis=2)
+        pp_position_importance = np.sum(pp_shap_flipped, axis=2)
+        pet_position_importance = np.sum(pet_shap_flipped, axis=2)
         
         # Calculate statistics for selectivity model (PP-PET difference)
         selectivity_stats = {}
@@ -195,10 +173,10 @@ class SHAPAnalysis:
         shap_values = shap_results['shap_values']
         plastic_type = shap_results['plastic_type']
         
-        # Normalize SHAP values for fair comparison
-        shap_values_normalized = self.normalize_shap_values(shap_values, method='total_importance')
+        # Flip sign for intuitive interpretation (negative SHAP = better binding = positive importance)
+        shap_values_flipped = -shap_values
         
-        position_importance = np.sum(np.abs(shap_values_normalized), axis=2)
+        position_importance = np.sum(shap_values_flipped, axis=2)
         
         position_stats = {}
         for pos in range(12):
@@ -236,16 +214,17 @@ class SHAPAnalysis:
         avg_shap = shap_results['average_shap_values']
         individual_shap = shap_results['individual_shap_values']
         
-        # Normalize SHAP values for fair comparison
-        avg_shap_normalized = self.normalize_shap_values(avg_shap, method='total_importance')
+        # Flip sign for intuitive interpretation (negative SHAP = better binding = positive importance)
+        avg_shap_flipped = -avg_shap
         
         # Global amino acid importance (sum across positions)
-        avg_aa_importance = np.sum(np.abs(avg_shap_normalized), axis=1)  # (n_sequences, 18)
+        avg_aa_importance = np.sum(avg_shap_flipped, axis=1)  # (n_sequences, 18)
         
         individual_aa_importance = {}
         for plastic, data in individual_shap.items():
-            plastic_shap_normalized = self.normalize_shap_values(data['shap_values'], method='total_importance')
-            individual_aa_importance[plastic] = np.sum(np.abs(plastic_shap_normalized), axis=1)
+            # Flip sign for intuitive interpretation (negative SHAP = better binding = positive importance)
+            plastic_shap_flipped = -data['shap_values']
+            individual_aa_importance[plastic] = np.sum(plastic_shap_flipped, axis=1)
         
         # Calculate statistics for promiscuous model
         promiscuous_aa_stats = {}
@@ -289,15 +268,16 @@ class SHAPAnalysis:
         pp_shap = shap_results['pp_shap_values']['shap_values']
         pet_shap = shap_results['pet_shap_values']['shap_values']
         
-        # Normalize SHAP values for fair comparison
-        diff_shap_normalized = self.normalize_shap_values(diff_shap, method='total_importance')
-        pp_shap_normalized = self.normalize_shap_values(pp_shap, method='total_importance')
-        pet_shap_normalized = self.normalize_shap_values(pet_shap, method='total_importance')
+        # Flip sign for individual models (negative SHAP = better binding = positive importance)
+        pp_shap_flipped = -pp_shap
+        pet_shap_flipped = -pet_shap
+        # Flip sign for selectivity too (negative diff = PP better = should be positive)
+        diff_shap_flipped = -diff_shap
         
         # Global amino acid importance
-        diff_aa_importance = np.sum(np.abs(diff_shap_normalized), axis=1)
-        pp_aa_importance = np.sum(np.abs(pp_shap_normalized), axis=1)
-        pet_aa_importance = np.sum(np.abs(pet_shap_normalized), axis=1)
+        diff_aa_importance = np.sum(diff_shap_flipped, axis=1)
+        pp_aa_importance = np.sum(pp_shap_flipped, axis=1)
+        pet_aa_importance = np.sum(pet_shap_flipped, axis=1)
         
         # Calculate statistics for selectivity model (PP-PET difference)
         selectivity_aa_stats = {}
@@ -352,11 +332,11 @@ class SHAPAnalysis:
         shap_values = shap_results['shap_values']
         plastic_type = shap_results['plastic_type']
         
-        # Normalize SHAP values for fair comparison
-        shap_values_normalized = self.normalize_shap_values(shap_values, method='total_importance')
+        # Flip sign for intuitive interpretation (negative SHAP = better binding = positive importance)
+        shap_values_flipped = -shap_values
         
         # Global amino acid importance
-        aa_importance = np.sum(np.abs(shap_values_normalized), axis=1)
+        aa_importance = np.sum(shap_values_flipped, axis=1)
         
         # Statistics
         aa_stats = {}
